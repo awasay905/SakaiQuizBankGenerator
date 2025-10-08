@@ -1,4 +1,7 @@
 import html
+import random
+import re
+import html
 
 def create_true_false_item_xml(
         ident_num: int,
@@ -1100,29 +1103,121 @@ def create_full_xml(
 """
 
 
-# --- Example Usage ---
-if __name__ == "__main__":
-    mcqBankFile = "chapter1mcqs.txt"
-    mcqAnsFile = "chapter1mcqsANS.txt"
-    tfBankFile = "chapter1truefalse.txt"
-    tfAnsFile = "chapter1truefalseANS.txt"
+def wrap_in_code_div(txt):
+  """
+  Takes any txt and wraps it in a div for showing code.
+  """
+  return f"""
+  <div style="background-color:#f5f5f5; font-family:Courier New,Courier,monospace; padding:10.0px; color:#000000">
+  {txt}
+  </div>
+"""
 
 
-    itemsXMLS = []
+def highlight_c_code(code_string):
+    """
+    Takes a C code snippet string and returns HTML with syntax highlighting.
+    
+    Args:
+        code_string: String containing C code
+        
+    Returns:
+        String containing HTML with syntax highlighted code
+    """
+    
+    # First, escape HTML special characters (but not newlines)
+    escaped_code = html.escape(code_string)
+    
+    # C keywords to highlight
+    c_keywords = {
+        'int', 'char', 'float', 'double', 'void', 'long', 'short', 'unsigned',
+        'signed', 'struct', 'union', 'enum', 'typedef', 'const', 'static',
+        'extern', 'auto', 'register', 'volatile', 'if', 'else', 'while',
+        'for', 'do', 'switch', 'case', 'default', 'break', 'continue',
+        'return', 'goto', 'sizeof', 'inline'
+    }
+    
+    result = []
+    lines = escaped_code.split('\n')
+    
+    for line in lines:
+        # Check if line contains a comment
+        comment_pos = line.find('//')
+        
+        if comment_pos != -1:
+            # Split line into code part and comment part
+            code_part = line[:comment_pos]
+            comment_part = line[comment_pos:]
+            
+            # Process the code part
+            processed_code = process_code_part(code_part, c_keywords)
+            
+            # Wrap comment in span
+            processed_comment = f'<span style="color:#008000">{comment_part}</span>'
+            
+            result.append(processed_code + processed_comment)
+        else:
+            # No comment, process entire line
+            result.append(process_code_part(line, c_keywords))
+    
+    # Join with <br> tags
+    highlighted_code = '<br>'.join(result)
+    
+    # Wrap in div with styling
+    final_html = f'''<div style="background-color:#f5f5f5; font-family:Courier New,Courier,monospace; padding:10.0px; color:#000000; white-space:pre;">
+{highlighted_code}
+</div>'''
+    
+    return final_html
 
-    identitytNumber = 1345   # just a random to start
 
-    with open(tfBankFile, 'r') as tfFile, open(tfAnsFile, 'r') as tfAns:
-        tfQuestions = tfFile.readlines()
-        tfAnswers = tfAns.readlines()
+def process_code_part(code, keywords):
+    """
+    Process a part of code (non-comment) and highlight keywords.
+    Uses character-by-character parsing to avoid regex issues.
+    
+    Args:
+        code: String containing code to process
+        keywords: Set of keywords to highlight
+        
+    Returns:
+        String with highlighted keywords
+    """
+    result = []
+    i = 0
+    
+    while i < len(code):
+        # Check if we're starting a word (alphanumeric or underscore)
+        if code[i].isalpha() or code[i] == '_':
+            # Extract the full word
+            word_start = i
+            while i < len(code) and (code[i].isalnum() or code[i] == '_'):
+                i += 1
+            word = code[word_start:i]
+            
+            # Check if it's a keyword
+            if word in keywords:
+                result.append(f'<span style="color:#0000FF">{word}</span>')
+            else:
+                # Could be a function name (check if followed by '(')
+                # Look ahead for opening parenthesis
+                temp_i = i
+                while temp_i < len(code) and code[temp_i].isspace():
+                    temp_i += 1
+                
+                if temp_i < len(code) and code[temp_i] == '(':
+                    # Likely a function name
+                    result.append(f'<span style="color:#795E26">{word}</span>')
+                else:
+                    result.append(word)
+        else:
+            # Not a word character, just append as-is
+            result.append(code[i])
+            i += 1
+    
+    return ''.join(result)
 
-        for i in range(len(tfQuestions)):
-            question = tfQuestions[i].strip()
-            question = html.escape(question)
-            answer = tfAnswers[i].split(".")[0].strip().lower()
-            itemXML = create_true_false_item_xml(identitytNumber, question, answer)
-            identitytNumber += 1
-            itemsXMLS.append(itemXML)
+
 
     with open(mcqBankFile, 'r') as mcqFile, open(mcqAnsFile, 'r') as mcqAns:
         mcqQuestions = mcqFile.readlines()
